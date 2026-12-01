@@ -948,8 +948,8 @@ describe("DV-12 Phase 4: Field Agent Mobile Token Access & Security", () => {
     });
 
     it("rescheduling revokes previous link atomically and recalculates expiry for the new schedule", async () => {
-      const originalDate = new Date("2026-11-20T10:00:00Z");
-      const rescheduledDate = new Date("2026-11-25T15:00:00Z");
+      const originalDate = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
+      const rescheduledDate = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
 
       // Mock visit for rescheduling
       (prisma.siteVisit.findFirst as any).mockResolvedValue({

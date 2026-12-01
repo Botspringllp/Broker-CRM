@@ -81,6 +81,8 @@ export async function logPropertyCallAction(input: LogPropertyCallInput) {
     const context = await requireTenantContext();
     const result = await logPropertyCall(context, input);
     revalidatePath("/supply");
+    revalidatePath(`/supply/${input.propertyId}`);
+    revalidatePath(`/supply/${input.propertyId}/call`);
     revalidatePath("/supply/active");
     revalidatePath("/");
     return {
@@ -102,6 +104,7 @@ export async function assignPropertyAction(input: AssignPropertyInput) {
     await assignPropertyManually(context, input);
     const updatedProperty = await getPropertyById(context, input.propertyId);
     revalidatePath("/supply");
+    revalidatePath(`/supply/${input.propertyId}`);
     revalidatePath("/supply/active");
     revalidatePath("/");
     return {
@@ -123,6 +126,7 @@ export async function assignPropertyRoundRobinAction(input: RoundRobinPropertyIn
     await assignPropertyRoundRobin(context, input);
     const updatedProperty = await getPropertyById(context, input.propertyId);
     revalidatePath("/supply");
+    revalidatePath(`/supply/${input.propertyId}`);
     revalidatePath("/supply/active");
     revalidatePath("/");
     return {
@@ -254,7 +258,14 @@ export async function uploadPropertyPhotosAction(formData: FormData) {
       return { success: false as const, error: "Property ID is required." };
     }
 
-    const files = formData.getAll("files") as File[];
+    const rawFiles = [
+      ...formData.getAll("files"),
+      ...formData.getAll("photos"),
+    ] as File[];
+    const files = rawFiles.filter(
+      (f) => f && typeof f === "object" && typeof f.size === "number" && f.size > 0
+    );
+
     if (!files || files.length === 0) {
       return { success: false as const, error: "Please select at least one photo to upload." };
     }
@@ -289,9 +300,20 @@ export async function uploadPropertyPhotosAction(formData: FormData) {
     }
 
     revalidatePath("/supply");
+    revalidatePath(`/supply/${propertyId}`);
     revalidatePath("/supply/active");
 
     const updatedProp = await getPropertyById(context, propertyId);
+
+    if (uploaded.length === 0 && errors.length > 0) {
+      return {
+        success: false as const,
+        error: errors.map((e) => e.reason).join("; "),
+        uploadedCount: 0,
+        failedCount: errors.length,
+        errors,
+      };
+    }
 
     return {
       success: true as const,
@@ -318,6 +340,7 @@ export async function attachPropertyVideoAction(input: {
     const context = await requireTenantContext();
     await attachPropertyVideo(context, input);
     revalidatePath("/supply");
+    revalidatePath(`/supply/${input.propertyId}`);
     revalidatePath("/supply/active");
 
     const updatedProp = await getPropertyById(context, input.propertyId);
@@ -343,6 +366,7 @@ export async function deletePropertyMediaAction(input: {
     const context = await requireTenantContext();
     await deletePropertyMedia(context, input);
     revalidatePath("/supply");
+    revalidatePath(`/supply/${input.propertyId}`);
     revalidatePath("/supply/active");
 
     const updatedProp = await getPropertyById(context, input.propertyId);
@@ -371,6 +395,7 @@ export async function reorderPropertyMediaAction(input: {
       mediaIdsInOrder: input.mediaIds,
     });
     revalidatePath("/supply");
+    revalidatePath(`/supply/${input.propertyId}`);
     revalidatePath("/supply/active");
 
     const updatedProp = await getPropertyById(context, input.propertyId);

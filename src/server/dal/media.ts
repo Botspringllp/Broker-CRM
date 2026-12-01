@@ -290,6 +290,7 @@ export async function addPropertyPhoto(
   const storageAdapter = getStorageAdapter();
 
   const saved = await storageAdapter.savePhoto({
+    fileId: mediaId,
     tenantId: context.tenantId,
     propertyId: property.id,
     buffer: params.fileBuffer,

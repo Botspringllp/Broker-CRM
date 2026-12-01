@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
 import { StatusBadge } from "@/components/ui/Badge";
 import { Modal } from "@/components/ui/Modal";
@@ -32,10 +33,34 @@ export function ActiveSupplyPoolClient({
   canAssignFieldVerifier = false,
   canReviewVerification = false,
 }: ActiveSupplyPoolClientProps) {
-  const [properties] = useState<Property[]>(initialProperties);
+  const router = useRouter();
+  const [properties, setProperties] = useState<Property[]>(initialProperties);
+  const [prevInitialProperties, setPrevInitialProperties] = useState(initialProperties);
+  if (prevInitialProperties !== initialProperties) {
+    setPrevInitialProperties(initialProperties);
+    setProperties(initialProperties);
+  }
+
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(
     initialProperties.find((p) => p.isActiveSupply) || initialProperties[0] || null
   );
+
+  useEffect(() => {
+    const handleFocus = () => {
+      router.refresh();
+    };
+    window.addEventListener("focus", handleFocus);
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        router.refresh();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      window.removeEventListener("focus", handleFocus);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [router]);
   const [searchTerm, setSearchTerm] = useState("");
   const [preferenceFilter, setPreferenceFilter] = useState("All");
   const [bhkFilter, setBhkFilter] = useState("All");

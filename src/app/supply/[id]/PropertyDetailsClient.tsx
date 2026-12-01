@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
@@ -55,6 +55,30 @@ export function PropertyDetailsClient({
 }: PropertyDetailsClientProps) {
   const router = useRouter();
   const [property, setProperty] = useState<Property>(initialProperty);
+  const [prevInitialProperty, setPrevInitialProperty] = useState(initialProperty);
+  if (prevInitialProperty !== initialProperty) {
+    setPrevInitialProperty(initialProperty);
+    setProperty(initialProperty);
+  }
+
+  // Automatic UI refresh on focus/visibility change
+  useEffect(() => {
+    const handleFocus = () => {
+      router.refresh();
+    };
+    window.addEventListener("focus", handleFocus);
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        router.refresh();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      window.removeEventListener("focus", handleFocus);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [router]);
+
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Telecaller Assignment Modal State
@@ -196,8 +220,11 @@ export function PropertyDetailsClient({
       if (selectedFiles.length > 0) {
         const formData = new FormData();
         formData.append("propertyId", property.id);
-        formData.append("caption", photoCaption.trim());
+        if (photoCaption.trim()) {
+          formData.append("caption", photoCaption.trim());
+        }
         selectedFiles.forEach((file) => {
+          formData.append("files", file);
           formData.append("photos", file);
         });
 
@@ -1283,7 +1310,26 @@ export function PropertyDetailsClient({
                 accept="image/jpeg,image/png,image/webp"
                 onChange={(e) => {
                   if (e.target.files) {
-                    setSelectedFiles(Array.from(e.target.files));
+                    const files = Array.from(e.target.files);
+                    if (files.length > 10) {
+                      setUploadError("Maximum 10 photos can be uploaded per batch.");
+                      setSelectedFiles([]);
+                      return;
+                    }
+                    for (const f of files) {
+                      if (f.size > 10 * 1024 * 1024) {
+                        setUploadError(`"${f.name}" exceeds the 10 MB limit (${(f.size / (1024 * 1024)).toFixed(1)} MB).`);
+                        setSelectedFiles([]);
+                        return;
+                      }
+                      if (!["image/jpeg", "image/png", "image/webp"].includes(f.type)) {
+                        setUploadError(`"${f.name}" has an unsupported format. Only JPEG, PNG, and WebP are allowed.`);
+                        setSelectedFiles([]);
+                        return;
+                      }
+                    }
+                    setUploadError(null);
+                    setSelectedFiles(files);
                   }
                 }}
                 className="w-full text-xs text-crm-muted file:mr-3 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-stone-100 file:text-crm-text hover:file:bg-stone-200 cursor-pointer"

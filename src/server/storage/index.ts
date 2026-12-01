@@ -20,6 +20,7 @@ export interface StoredFileData {
 
 export interface StorageAdapter {
   savePhoto(params: {
+    fileId?: string;
     tenantId: string;
     propertyId: string;
     buffer: Buffer;
@@ -125,13 +126,14 @@ export class LocalStorageAdapter implements StorageAdapter {
   }
 
   async savePhoto(params: {
+    fileId?: string;
     tenantId: string;
     propertyId: string;
     buffer: Buffer;
     mimeType: string;
     extension: string;
   }): Promise<StorageFileResult> {
-    const fileId = crypto.randomUUID();
+    const fileId = params.fileId ? params.fileId.replace(/[^a-zA-Z0-9_-]/g, "") : crypto.randomUUID();
     const cleanExt = params.extension.replace(/[^a-zA-Z0-9]/g, "").toLowerCase() || "jpg";
     const filename = `${fileId}.${cleanExt}`;
 

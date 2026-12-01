@@ -699,4 +699,31 @@ describe("Supply Validation - Property Media Upload & Management", () => {
     const served = await getPropertyPhotoForServing(salesAgentContext, "media-photo-2");
     expect(served.mimeType).toBe("image/jpeg");
   });
+
+  it("21. Photo upload passes mediaId as fileId to storageAdapter so serving and deletion locate the exact file", async () => {
+    vi.mocked(prisma.propertyMedia.create).mockImplementationOnce(((args: {
+      data: Record<string, unknown>;
+    }) =>
+      Promise.resolve({
+        ...args.data,
+        createdAt: new Date(),
+      })) as unknown as typeof prisma.propertyMedia.create);
+
+    const record = await addPropertyPhoto(brokerOwnerContext, {
+      propertyId: "prop-101",
+      fileBuffer: validJpegBuffer,
+      originalFilename: "living.jpg",
+      caption: "Living Room",
+    });
+
+    expect(mockStorageSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        fileId: record.id,
+        tenantId: "tenant-brokerage-1",
+        propertyId: "prop-101",
+        mimeType: "image/jpeg",
+        extension: "jpg",
+      })
+    );
+  });
 });
