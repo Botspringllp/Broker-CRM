@@ -55,7 +55,10 @@ import {
 import {
   StorageAdapter,
   setStorageAdapterForTesting,
+  resolveDefaultStorageDir,
 } from "@/server/storage";
+import os from "os";
+import path from "path";
 
 type MockProperty = NonNullable<Awaited<ReturnType<typeof prisma.property.findFirst>>>;
 type MockPropertyMedia = NonNullable<Awaited<ReturnType<typeof prisma.propertyMedia.findFirst>>>;
@@ -725,5 +728,36 @@ describe("Supply Validation - Property Media Upload & Management", () => {
         extension: "jpg",
       })
     );
+  });
+
+  it("22. Serverless runtime: resolveDefaultStorageDir uses os.tmpdir() on Vercel and getPropertyPhotoForServing decodes inline data URLs", async () => {
+    const prevVercel = process.env.VERCEL;
+    process.env.VERCEL = "1";
+    try {
+      expect(resolveDefaultStorageDir()).toBe(
+        path.join(os.tmpdir(), "broker-crm-storage", "uploads")
+      );
+    } finally {
+      if (prevVercel === undefined) {
+        delete process.env.VERCEL;
+      } else {
+        process.env.VERCEL = prevVercel;
+      }
+    }
+
+    const base64Payload = validJpegBuffer.toString("base64");
+    vi.mocked(prisma.propertyMedia.findFirst).mockResolvedValueOnce({
+      id: "media-serverless-1",
+      tenantId: "tenant-brokerage-1",
+      propertyId: "prop-101",
+      mediaType: MediaType.PHOTO,
+      storageProvider: MediaStorageProvider.OBJECT_STORAGE,
+      url: `data:image/jpeg;base64,${base64Payload}`,
+    } as unknown as MockPropertyMedia);
+
+    const served = await getPropertyPhotoForServing(brokerOwnerContext, "media-serverless-1");
+    expect(served.mimeType).toBe("image/jpeg");
+    expect(served.buffer.equals(validJpegBuffer)).toBe(true);
+    expect(mockStorageRead).not.toHaveBeenCalled();
   });
 });

@@ -21,6 +21,14 @@ import {
 
 export { MAX_PHOTO_FILE_SIZE_BYTES, MAX_PHOTO_BATCH_COUNT };
 
+function isServerlessRuntime(): boolean {
+  return Boolean(
+    process.env.VERCEL === "1" ||
+      process.env.VERCEL_ENV ||
+      process.cwd().startsWith("/var/task")
+  );
+}
+
 export interface ParsedYouTubeVideo {
   videoId: string;
   canonicalUrl: string;
@@ -299,6 +307,10 @@ export async function addPropertyPhoto(
   });
 
   // Persist record in database. If DB insert fails, cleanup file from storage
+  const persistedUrl = isServerlessRuntime()
+    ? `data:${validation.mimeType};base64,${params.fileBuffer.toString("base64")}`
+    : `/api/media/${mediaId}`;
+
   try {
     const record = await prisma.propertyMedia.create({
       data: {
@@ -309,7 +321,7 @@ export async function addPropertyPhoto(
         verificationId: params.verificationId || null,
         mediaType: MediaType.PHOTO,
         storageProvider: MediaStorageProvider.OBJECT_STORAGE,
-        url: `/api/media/${mediaId}`, // Authenticated serving route
+        url: persistedUrl, // Authenticated serving route (or inline data URI in serverless)
         caption: params.caption?.trim() || null,
         displayOrder: nextDisplayOrder,
       },
@@ -500,6 +512,19 @@ export async function getPropertyPhotoForServing(
 
   // Enforce record-level property authorization
   await verifyPropertyAccess(context, media.propertyId, "read");
+
+  // Support inline data URLs stored in serverless environments where disk is ephemeral
+  if (media.url.startsWith("data:")) {
+    const match = media.url.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+    if (match) {
+      const buffer = Buffer.from(match[2], "base64");
+      return {
+        buffer,
+        mimeType: match[1],
+        sizeBytes: buffer.length,
+      };
+    }
+  }
 
   const storageAdapter = getStorageAdapter();
   const tenantClean = media.tenantId.replace(/[^a-zA-Z0-9_-]/g, "");

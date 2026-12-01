@@ -1,4 +1,5 @@
 import fs from "fs/promises";
+import os from "os";
 import path from "path";
 import crypto from "crypto";
 import { ValidationError } from "../errors";
@@ -101,16 +102,32 @@ export function validateImageBuffer(buffer: Buffer): {
   };
 }
 
+export function resolveDefaultStorageDir(): string {
+  if (process.env.STORAGE_DIR) {
+    return process.env.STORAGE_DIR;
+  }
+  // Serverless environments (e.g., Vercel) mount the app bundle at /var/task (read-only).
+  if (
+    process.env.VERCEL === "1" ||
+    Boolean(process.env.VERCEL_ENV) ||
+    process.cwd().startsWith("/var/task")
+  ) {
+    return path.join(os.tmpdir(), "broker-crm-storage", "uploads");
+  }
+  return path.join(process.cwd(), "storage", "uploads");
+}
+
 /**
  * Local filesystem storage adapter.
  * Stores files outside the public directory in storage/uploads/{tenantId}/{propertyId}/
+ * (or os.tmpdir() in serverless runtimes where process.cwd() is read-only).
  * Prevents path traversal and uses cryptographically safe random filenames.
  */
 export class LocalStorageAdapter implements StorageAdapter {
   private baseDir: string;
 
   constructor(baseDir?: string) {
-    this.baseDir = baseDir || path.join(process.cwd(), "storage", "uploads");
+    this.baseDir = baseDir || resolveDefaultStorageDir();
   }
 
   private resolveSafePath(storageKey: string): string {

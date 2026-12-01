@@ -193,7 +193,7 @@ export function mapPrismaPropertyToView(p: FullPrismaProperty): Property {
       p.media?.map((m) => ({
         id: m.id,
         type: m.mediaType,
-        url: m.url,
+        url: m.url.startsWith("data:") ? `/api/media/${m.id}` : m.url,
         caption: m.caption || "",
         displayOrder: m.displayOrder,
         createdAt: m.createdAt ? new Date(m.createdAt).toISOString() : undefined,
